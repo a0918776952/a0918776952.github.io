@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>專業年齡計算器 - 純前端版</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --bg-color: #f8f9fa;
+            --card-bg: #ffffff;
+        }
+        body { font-family: "Microsoft JhengHei", sans-serif; background-color: var(--bg-color); color: #333; line-height: 1.6; padding: 20px; }
+        .container { max-width: 700px; margin: 0 auto; background: var(--card-bg); padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); }
+        h1 { text-align: center; color: var(--primary-color); margin-bottom: 30px; }
+        
+        .input-section { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; background: #f0f4f8; padding: 20px; border-radius: 10px; }
+        .input-group label { display: block; font-weight: bold; margin-bottom: 8px; font-size: 0.9em; }
+        input[type="date"] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; font-size: 16px; }
+        
+        button { width: 100%; padding: 15px; background: var(--primary-color); color: white; border: none; border-radius: 8px; font-size: 18px; cursor: pointer; transition: 0.3s; margin-bottom: 30px; }
+        button:hover { background: #357abd; }
+
+        .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .result-item { padding: 15px; background: #fff; border: 1px solid #eee; border-radius: 8px; }
+        .result-item .label { font-size: 0.85em; color: #777; display: block; }
+        .result-item .value { font-size: 1.1em; font-weight: bold; color: #222; }
+        .full-width { grid-column: span 2; background: #e7f3ff; border-color: #b3d7ff; }
+        .highlight-value { color: #d9534f; font-size: 1.3em; }
+
+        @media (max-width: 600px) {
+            .input-section, .result-grid { grid-template-columns: 1fr; }
+            .full-width { grid-column: span 1; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>年齡計算器</h1>
+
+    <div class="input-section">
+        <div class="input-group">
+            <label>出生日期 (西元)</label>
+            <input type="date" id="birthDate" value="1990-01-01">
+        </div>
+        <div class="input-group">
+            <label>計算基準日 (預設今天)</label>
+            <input type="date" id="baseDate">
+        </div>
+    </div>
+
+    <button onclick="runCalculator()">立即計算</button>
+
+    <div class="result-grid" id="resultArea" style="display: none;">
+        <div class="result-item">
+            <span class="label">西元日期</span>
+            <span class="value" id="resGregorian"></span>
+        </div>
+        <div class="result-item">
+            <span class="label">中華民國</span>
+            <span class="value" id="resROC"></span>
+        </div>
+        <div class="result-item">
+            <span class="label">星座</span>
+            <span class="value" id="resZodiac"></span>
+        </div>
+        <div class="result-item">
+            <span class="label">虛歲 (傳統)</span>
+            <span class="value" id="resVirtualAge"></span>
+        </div>
+        <div class="result-item full-width">
+            <span class="label">實歲年齡 (年/月/日)</span>
+            <span class="value highlight-value" id="resActualAgeDetail"></span>
+        </div>
+        <div class="result-item">
+            <span class="label">總出生天數</span>
+            <span class="value" id="resTotalDays"></span>
+        </div>
+        <div class="result-item">
+            <span class="label">距離下次生日</span>
+            <span class="value" id="resNextBirthday"></span>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 頁面載入時預設基準日為今天
+    document.getElementById('baseDate').valueAsDate = new Date();
+
+    function runCalculator() {
+        const birthVal = document.getElementById('birthDate').value;
+        const baseVal = document.getElementById('baseDate').value;
+
+        if (!birthVal || !baseVal) {
+            alert("請填寫完整日期");
+            return;
+        }
+
+        const birth = new Date(birthVal);
+        const base = new Date(baseVal);
+
+        if (birth > base) {
+            alert("出生日期不能晚於基準日！");
+            return;
+        }
+
+        // 顯示結果區塊
+        document.getElementById('resultArea').style.display = 'grid';
+
+        // 1. 西元與民國
+        document.getElementById('resGregorian').innerText = formatDate(birth);
+        document.getElementById('resROC').innerText = `民國 ${birth.getFullYear() - 1911} 年 ${birth.getMonth()+1} 月 ${birth.getDate()} 日`;
+
+        // 2. 星座
+        document.getElementById('resZodiac').innerText = getZodiac(birth.getMonth() + 1, birth.getDate());
+
+        // 3. 實歲精確計算
+        const age = calculatePreciseAge(birth, base);
+        document.getElementById('resActualAgeDetail').innerText = `${age.y} 歲 ${age.m} 個月 ${age.d} 天`;
+
+        // 4. 虛歲 (基準年 - 出生年 + 1)
+        const virtualAge = base.getFullYear() - birth.getFullYear() + 1;
+        document.getElementById('resVirtualAge').innerText = `${virtualAge} 歲`;
+
+        // 5. 總天數
+        const diffTime = Math.abs(base - birth);
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        document.getElementById('resTotalDays').innerText = `${diffDays} 天`;
+
+        // 6. 下次生日
+        document.getElementById('resNextBirthday').innerText = getNextBirthday(birth, base);
+    }
+
+    function formatDate(date) {
+        return `${date.getFullYear()}年${date.getMonth()+1}月${date.getDate()}日`;
+    }
+
+    function getZodiac(month, day) {
+        const signs = ["摩羯座", "水瓶座", "雙魚座", "牡羊座", "金牛座", "雙子座", "巨蟹座", "獅子座", "處女座", "天秤座", "天蠍座", "射手座"];
+        const boundaries = [20, 19, 20, 20, 21, 21, 23, 23, 23, 23, 22, 22];
+        return day < boundaries[month - 1] ? signs[month - 1] : signs[month % 12];
+    }
+
+    function calculatePreciseAge(birth, base) {
+        let y = base.getFullYear() - birth.getFullYear();
+        let m = base.getMonth() - birth.getMonth();
+        let d = base.getDate() - birth.getDate();
+
+        if (d < 0) {
+            m--;
+            const lastMonth = new Date(base.getFullYear(), base.getMonth(), 0);
+            d += lastMonth.getDate();
+        }
+        if (m < 0) {
+            y--;
+            m += 12;
+        }
+        return { y, m, d };
+    }
+
+    function getNextBirthday(birth, base) {
+        let nextBday = new Date(base.getFullYear(), birth.getMonth(), birth.getDate());
+        if (nextBday < base) {
+            nextBday.setFullYear(base.getFullYear() + 1);
+        }
+        const diff = Math.ceil((nextBday - base) / (1000 * 60 * 60 * 24));
+        return diff === 0 ? "今天就是生日！" : `${diff} 天後`;
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,177 @@
+﻿<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全功能精確年齡計算器</title>
+    <script src="https://unpkg.com/lunar-javascript@1.3.2/lunar.js"></script>
+    <style>
+        :root { --primary: #283e51; --gold: #e1b12c; --highlight: #d63031; --bg: #f4f6f8; }
+        body { font-family: "Microsoft JhengHei", sans-serif; background: var(--bg); padding: 20px; color: #333; }
+        .container { max-width: 900px; margin: 0 auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+        h1 { text-align: center; color: var(--primary); border-bottom: 3px solid var(--gold); padding-bottom: 15px; margin-bottom: 25px; }
+        
+        /* 輸入區塊 */
+        .input-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; background: #eef2f5; padding: 20px; border-radius: 10px; margin-bottom: 25px; }
+        label { display: block; font-weight: bold; margin-bottom: 8px; color: var(--primary); }
+        input { width: 100%; padding: 12px; border: 1px solid #ccd1d9; border-radius: 6px; font-size: 16px; }
+        
+        button { width: 100%; padding: 16px; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 1.2rem; cursor: pointer; transition: 0.2s; font-weight: bold; }
+        button:hover { background: #1a2a3a; transform: translateY(-2px); }
+
+        /* 結果展示區 */
+        .result-grid { display: none; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 30px; }
+        
+        .card { background: white; border: 1px solid #e1e4e8; padding: 15px; border-radius: 8px; border-top: 4px solid var(--primary); transition: 0.3s; }
+        .card:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+        .card .label { font-size: 0.85rem; color: #7f8c8d; display: block; margin-bottom: 5px; }
+        .card .val { font-size: 1.2rem; font-weight: bold; color: #2c3e50; }
+
+        /* 特殊卡片樣式 */
+        .full-width { grid-column: 1 / -1; background: #fdfdfd; border-top-color: var(--gold); }
+        .full-width .val { font-size: 1.5rem; color: var(--primary); }
+        
+        .jieqi-active { color: var(--highlight); background: #ffebeb; padding: 2px 8px; border-radius: 4px; display: inline-block; font-weight: 900; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>全功能年齡計算器</h1>
+    <div class="input-box">
+        <div>
+            <label>出生日期 (西元)</label>
+            <input type="date" id="birthDate" value="1972-10-23">
+        </div>
+        <div>
+            <label>計算基準日</label>
+            <input type="date" id="baseDate">
+        </div>
+    </div>
+    <button onclick="calculate()">執行完整運算</button>
+
+    <div class="result-grid" id="resGrid">
+        <div class="card full-width">
+            <span class="label">實歲年齡</span>
+            <span class="val" id="resAge"></span>
+        </div>
+
+        <div class="card">
+            <span class="label">星座 (Western Zodiac)</span>
+            <span class="val" id="resConstellation"></span>
+        </div>
+
+        <div class="card">
+            <span class="label">虛歲 (Traditional Age)</span>
+            <span class="val" id="resVirtualAge"></span>
+        </div>
+
+        <div class="card">
+            <span class="label">出生當日節氣</span>
+            <span class="val" id="resJieQi"></span>
+        </div>
+
+        <div class="card">
+            <span class="label">農曆日期</span>
+            <span class="val" id="resLunar"></span>
+        </div>
+
+        <div class="card">
+            <span class="label">歲次與生肖 (立春為界)</span>
+            <span class="val" id="resGanZhi"></span>
+        </div>
+
+        <div class="card">
+            <span class="label">總出生天數</span>
+            <span class="val" id="resTotalDays"></span>
+        </div>
+
+        <div class="card">
+            <span class="label">距離下次生日</span>
+            <span class="val" id="resNextBirthday"></span>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('baseDate').valueAsDate = new Date();
+
+    function calculate() {
+        const bVal = document.getElementById('birthDate').value;
+        const sVal = document.getElementById('baseDate').value;
+        if (!bVal) return;
+
+        const birth = new Date(bVal);
+        const base = new Date(sVal);
+
+        // 使用 library 建立 Solar (陽曆) 物件
+        const solar = Solar.fromDate(birth);
+        const lunar = solar.getLunar();
+
+        document.getElementById('resGrid').style.display = 'grid';
+
+        // 1. 實歲計算
+        document.getElementById('resAge').innerText = getAgeDetailed(birth, base);
+
+        // 2. 星座 (Western Zodiac) - 使用庫內建功能或手動
+        // Solar 物件有 .getXingZuo() 方法
+        document.getElementById('resConstellation').innerText = solar.getXingZuo() + "座";
+
+        // 3. 虛歲計算 (基準年 - 出生年 + 1)
+        const vAge = base.getFullYear() - birth.getFullYear() + 1;
+        document.getElementById('resVirtualAge').innerText = vAge + " 歲";
+
+        // 4. 節氣 (精確天文版)
+        const jieQi = lunar.getJieQi();
+        if (jieQi) {
+            document.getElementById('resJieQi').innerHTML = `<span class="jieqi-active">★ ${jieQi}</span>`;
+        } else {
+            document.getElementById('resJieQi').innerText = "非節氣日";
+        }
+
+        // 5. 農曆與 6. 歲次
+        document.getElementById('resLunar').innerText = `農曆 ${lunar.getYearInChinese()}年 ${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}`;
+        document.getElementById('resGanZhi').innerText = `${lunar.getYearInGanZhiByLiChun()}年 (屬${lunar.getYearShengXiaoByLiChun()})`;
+
+        // 7. 總天數
+        const diffTime = Math.abs(base - birth);
+        const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+        document.getElementById('resTotalDays').innerText = `${diffDays.toLocaleString()} 天`;
+
+        // 8. 下次生日倒數
+        document.getElementById('resNextBirthday').innerText = getNextBday(birth, base);
+    }
+
+    // 輔助函式：實歲計算
+    function getAgeDetailed(birth, base) {
+        let y = base.getFullYear() - birth.getFullYear();
+        let m = base.getMonth() - birth.getMonth();
+        let d = base.getDate() - birth.getDate();
+        if (d < 0) {
+            m--;
+            d += new Date(base.getFullYear(), base.getMonth(), 0).getDate();
+        }
+        if (m < 0) {
+            y--;
+            m += 12;
+        }
+        return `${y} 歲 ${m} 個月 ${d} 天`;
+    }
+
+    // 輔助函式：下次生日
+    function getNextBday(birth, base) {
+        let n = new Date(base.getFullYear(), birth.getMonth(), birth.getDate());
+        // 如果今年的生日還沒到，或是今天就是生日
+        if (n.getTime() === base.getTime()) return "今天生日！🎉";
+        
+        // 如果今年的生日已經過了，算明年的
+        if (n < base) {
+            n.setFullYear(base.getFullYear() + 1);
+        }
+        const diff = Math.ceil((n - base) / (1000 * 60 * 60 * 24));
+        return `${diff} 天後`;
+    }
+</script>
+
+</body>
+</html>
