@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>Markdown 網頁呈現</title>
+    <!-- 1. 引入 Marked.js 解析庫 -->
+    <script src="https://jsdelivr.net"></script>
+    <style>
+        /* 簡單的網頁基本樣式 */
+        body { font-family: sans-serif; line-height: 1.6; padding: 20px; max-width: 800px; margin: 0 auto; }
+    </style>
+</head>
+<body>
+
+    <!-- 2. 顯示 Markdown 內容的容器 -->
+    <div id="content">載入中...</div>
+
+    <script>
+        // 3. 【在這裡輸入你的 Markdown 檔案網址】
+        const mdUrl = 'https://hackmd.io/@aNebsuAxQlqt2_4emBAowg/BJe2y6vkMg';
+
+        // 4. 透過網路抓取檔案並渲染
+        fetch(mdUrl)
+            .then(response => {
+                if (!response.ok) throw new Error('網路連線失敗');
+                return response.text();
+            })
+            .then(text => {
+                // 將 MD 文字轉為 HTML 並放入網頁中
+                document.getElementById('content').innerHTML = marked.parse(text);
+            })
+            .catch(error => {
+                document.getElementById('content').innerHTML = '讀取檔案失敗：' + error.message;
+            });
+    </script>
+
+</body>
+</html>
